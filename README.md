@@ -42,6 +42,60 @@ How to try the prototype: open the Prototype page, press **Present** (play butto
 | 5 | Prototype (Figma) | see Figma links (page "Prototype") | Done |
 | 6 | Architecture and protocols (PDF) | [docs/03_Architecture_and_Protocols.pdf](docs/03_Architecture_and_Protocols.pdf) | Done |
 
+The app
+Ortak Hesap is a working Flutter app (Android and web) that implements the screens S1a-S9 of the Figma prototype. The source code is in the app/ folder.
+
+What works today
+Sign in: three-slide onboarding, e-mail sign-in / create-account form, and "Continue with Google" (a demo sign-in, see the limitations below).
+Groups: a list with the balance of each group and an overall balance. Create a group (the app generates an invite code and a QR code) or join one with a code (try K7P2).
+Expenses: add an expense with amount, description and payer. Split it equally between the selected members, or with custom amounts. A custom split can only be applied when the amounts add up to the total; until then the app shows how much is "left to assign".
+Balances and settling up: every balance is calculated from the expenses, never typed in by hand. The app suggests the smallest set of payments, lets you mark a payment as paid after a confirmation dialog, and shows "All settled up" when nobody owes anything.
+Activity feed with filters, and a profile with theme (system / light / dark) and notification settings.
+Works offline: groups, expenses, payments and the signed-in session are saved on the device and restored when the app restarts.
+Exact money: amounts are stored as integers in kuruş, so rounding never loses a cent.
+Accessibility: the direction of a debt is shown with an arrow, a sign and a text label, never by colour alone.
+Screenshots
+[Görsel: Onboarding]	[Görsel: Sign in]	[Görsel: My Groups]
+Onboarding	Sign in	My Groups
+[Görsel: Group detail]	[Görsel: Add expense]	[Görsel: Custom split]
+Group detail	Add expense	Custom split
+[Görsel: Balances]	[Görsel: Activity]	[Görsel: Profile]
+Balances and settle up	Activity	Profile
+Planned
+Cloud sync with Firebase (Auth and Firestore), a spending chart with a budget forecast, exchange rates from an online API, QR scanning, receipt photos, a Turkish translation and screen animations.
+
+Limitations
+The sign-in is a demo: any e-mail and a password of at least 6 characters are accepted, and "Continue with Google" signs in as a demo user. Real sign-in will come with Firebase.
+Data lives only on the device. Profile -> Reset demo data restores the sample groups.
+How to run it
+Requirements: Flutter SDK 3.50 (Dart 3.14) and Chrome or an Android phone. Use a folder path without spaces or Turkish characters (for example C:\src).
+
+git clone https://github.com/ilhanunal/Ortak-Hesap.git
+cd Ortak-Hesap/app
+flutter pub get
+flutter run -d chrome
+Sign in with any e-mail and a password of 6 or more characters.
+
+flutter test      # unit and widget tests
+flutter analyze   # static analysis (no issues expected)
+flutter build apk --release   # APK for an Android phone
+Technology
+Area	Choice
+Framework	Flutter 3.50, Dart 3.14, Material 3
+Architecture	MVVM with a repository layer, see docs/03_Architecture_and_Protocols.pdf
+State management	provider with ChangeNotifier ViewModels
+Navigation	go_router (sign-in redirect, bottom tabs, nested routes)
+Local data	shared_preferences (JSON snapshot of all data)
+Other packages	intl (Turkish lira formatting), google_fonts, qr_flutter
+How the code is organised (app/lib):
+
+app/        router, theme, settings, bottom navigation
+core/       money (kuruş, equal split) and debt simplification
+data/       models, repository interface, local repository, storage
+features/   auth, groups, expenses, balances, activity, profile
+            (each with view/ and viewmodel/)
+ui/         shared widgets
+
 ## Architecture at a glance
 
 - **Pattern:** MVVM (Model-View-ViewModel) with a Repository layer; `provider` + `ChangeNotifier` for state.
