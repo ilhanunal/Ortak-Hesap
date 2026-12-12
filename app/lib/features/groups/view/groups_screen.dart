@@ -1,0 +1,170 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/money.dart';
+import '../../../data/repositories/app_repository.dart';
+import '../../../ui/widgets.dart';
+import '../viewmodel/groups_view_model.dart';
+
+/// S2 "My Groups" (home) and S2b (empty state).
+class GroupsScreen extends StatelessWidget {
+  const GroupsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+        create: (c) => GroupsViewModel(c.read<AppRepository>()),
+        child: const _GroupsView(),
+      );
+}
+
+class _GroupsView extends StatelessWidget {
+  const _GroupsView();
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<GroupsViewModel>();
+    final t = Theme.of(context).textTheme;
+    final s = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Groups'),
+        titleTextStyle: t.headlineSmall?.copyWith(color: s.onSurface),
+        actions: [
+          TextButton(
+            onPressed: () => context.push('/group/join'),
+            child: const Text('Join'),
+          ),
+          IconButton(
+            tooltip: 'Profile',
+            onPressed: () => context.go('/profile'),
+            icon: Avatar(vm.me.name, size: 36),
+          ),
+        ],
+      ),
+      body: vm.hasGroups
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              children: [
+                SummaryCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Overall balance',
+                          style: t.labelLarge
+                              ?.copyWith(color: s.onPrimaryContainer)),
+                      const SizedBox(height: 4),
+                      BalanceText(vm.overallMinor,
+                          style: t.displaySmall,
+                          semanticLabel: vm.overallLabel),
+                      const SizedBox(height: 4),
+                      Text(vm.overallLabel,
+                          style: t.bodyMedium
+                              ?.copyWith(color: s.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const SectionTitle('Your groups'),
+                const SizedBox(height: 8),
+                for (final tile in vm.tiles) ...[
+                  _GroupCard(tile: tile),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            )
+          : StateView(
+              icon: Icons.group,
+              title: 'No groups yet',
+              message:
+                  'Create a group for your flat or trip, or join one with a code.',
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => context.push('/group/new'),
+                    child: const Text('Create a group'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () => context.push('/group/join'),
+                    child: const Text('Join with a code'),
+                  ),
+                ),
+              ],
+            ),
+      floatingActionButton: vm.hasGroups
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push('/group/new'),
+              icon: const Icon(Icons.add),
+              label: const Text('New group'),
+            )
+          : null,
+    );
+  }
+}
+
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({required this.tile});
+  final GroupTile tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final s = Theme.of(context).colorScheme;
+    final b = tile.balanceMinor;
+    final label = b > 0 ? "you're owed" : (b < 0 ? 'you owe' : 'settled up');
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/group/${tile.group.id}'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: s.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(groupIcon(tile.group.type), color: s.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tile.group.name, style: t.titleMedium),
+                    Text('${tile.memberCount} members',
+                        style: t.bodyMedium
+                            ?.copyWith(color: s.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  BalanceText(
+                    b,
+                    style: t.titleMedium,
+                    semanticLabel: b == 0
+                        ? '${tile.group.name}: settled up'
+                        : '${tile.group.name}: $label ${formatTry(b.abs())}',
+                  ),
+                  Text(label,
+                      style: t.labelSmall?.copyWith(color: s.onSurfaceVariant)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

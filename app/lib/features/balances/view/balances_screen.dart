@@ -1,0 +1,160 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/money.dart';
+import '../../../data/models/models.dart';
+import '../../../data/repositories/app_repository.dart';
+import '../../../ui/widgets.dart';
+import '../viewmodel/balances_view_model.dart';
+
+/// S7 balances and settle up, S7b confirm dialog, S7c "all settled" state.
+class BalancesScreen extends StatelessWidget {
+  const BalancesScreen({super.key, required this.groupId});
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context) => ChangeNotifierProvider(
+        create: (c) => BalancesViewModel(c.read<AppRepository>(), groupId),
+        child: const _BalancesView(),
+      );
+}
+
+class _BalancesView extends StatelessWidget {
+  const _BalancesView();
+
+  Future<void> _confirm(
+      BuildContext context, BalancesViewModel vm, Payment p) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.check_circle, color: Theme.of(ctx).colorScheme.primary),
+        title: const Text('Mark as paid?'),
+        content: Text(vm.confirmText(p)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await vm.markPaid(p);
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Payment recorded')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<BalancesViewModel>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Balances')),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: vm.isSettled
+            ? StateView(
+                key: const ValueKey('settled'),
+                icon: Icons.check,
+                title: 'All settled up',
+                message:
+                    'Nobody owes anything in ${vm.group.name}. New expenses will show up here.',
+                actions: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton.tonal(
+                      onPressed: () => context.pop(),
+                      child: const Text('Back to group'),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/activity'),
+                    child: const Text('View activity'),
+                  ),
+                ],
+              )
+            : _OpenDebts(key: const ValueKey('open'), vm: vm, onMark: _confirm),
+      ),
+    );
+  }
+}
+
+class _OpenDebts extends StatelessWidget {
+  const _OpenDebts({super.key, required this.vm, required this.onMark});
+
+  final BalancesViewModel vm;
+  final Future<void> Function(BuildContext, BalancesViewModel, Payment) onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final s = Theme.of(context).colorScheme;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SummaryCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(vm.summaryLabel,
+                  style: t.labelLarge?.copyWith(color: s.onPrimaryContainer)),
+              const SizedBox(height: 4),
+              BalanceText(vm.myBalance, style: t.displaySmall),
+              const SizedBox(height: 4),
+              Text(vm.paymentsLabel,
+                  style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const SectionTitle('Suggested payments'),
+        const SizedBox(height: 8),
+        for (final p in vm.payments) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Avatar(vm.repo.memberById(p.from).name),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(vm.describe(p), style: t.titleMedium),
+                        Text(formatTry(p.amountMinor),
+                            style: t.titleSmall?.copyWith(color: s.tertiary)),
+                      ],
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => onMark(context, vm, p),
+                    child: const Text('Mark as paid'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 8),
+        const SectionTitle('Member balances'),
+        for (final m in vm.members)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Avatar(m.name, size: 36),
+            title: Text(m.id == vm.meId ? 'You' : m.name),
+            trailing: BalanceText(vm.balances[m.id] ?? 0,
+                signed: true, style: t.titleMedium),
+          ),
+      ],
+    );
+  }
+}
