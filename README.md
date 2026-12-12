@@ -61,11 +61,11 @@ Ortak Hesap is a working Flutter app (Android and web) that implements the scree
 
 | | | |
 |---|---|---|
-| ![Onboarding](docs/screenshots/01-onboarding.png) | ![Sign in](docs/screenshots/02-sign-in.png) | ![My Groups](docs/screenshots/03-groups.png) |
+| ![Onboarding](docs/screenshots/01-entrance.jpeg) | ![Sign in](docs/screenshots/02-sign-in.jpeg) | ![My Groups](docs/screenshots/03-groups.jpeg) |
 | Onboarding | Sign in | My Groups |
-| ![Group detail](docs/screenshots/04-group-detail.png) | ![Add expense](docs/screenshots/05-add-expense.png) | ![Custom split](docs/screenshots/06-custom-split.png) |
+| ![Group detail](docs/screenshots/04-group-detail.jpeg) | ![Add expense](docs/screenshots/05-add-expense.jpeg) | ![Custom split](docs/screenshots/06-custom-split.jpeg) |
 | Group detail | Add expense | Custom split |
-| ![Balances](docs/screenshots/07-balances.png) | ![Activity](docs/screenshots/08-activity.png) | ![Profile](docs/screenshots/09-profile.png) |
+| ![Balances](docs/screenshots/07-balances.jpeg) | ![Activity](docs/screenshots/08-activity.jpeg) | ![Profile](docs/screenshots/09-profile.jpeg) |
 | Balances and settle up | Activity | Profile |
 
 ### Planned
