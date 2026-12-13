@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// Only members of a group can read or change it (architecture PDF, section 7).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /groups/{gid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60;
+
+      // A member may edit the group, or a signed-in user may add only
+      // themselves when they send the group's invite code.
+      allow update: if signedIn() && (
+        (request.auth.uid in resource.data.memberIds
+          && request.auth.uid in request.resource.data.memberIds)
+        || (!(request.auth.uid in resource.data.memberIds)
+          && request.resource.data.joinCode == resource.data.inviteCode
+          && request.resource.data.memberIds
+               == resource.data.memberIds.concat([request.auth.uid])
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['memberIds', 'memberNames', 'joinCode'])
+          && request.resource.data.memberNames.diff(resource.data.memberNames)
+               .affectedKeys().hasOnly([request.auth.uid]))
+      );
+
+      allow delete: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      function isMember() {
+        return signedIn() && request.auth.uid in
+          get(/databases/$(database)/documents/groups/$(gid)).data.memberIds;
+      }
+
+      function memberIds() {
+        return get(/databases/$(database)/documents/groups/$(gid)).data.memberIds;
+      }
+
+      match /expenses/{eid} {
+        allow read, delete: if isMember();
+        allow create, update: if isMember()
+          && request.resource.data.amountMinor is int
+          && request.resource.data.amountMinor > 0
+          && request.resource.data.paidBy in memberIds()
+          && request.resource.data.shares is map;
+      }
+
+      match /settlements/{sid} {
+        allow read, delete: if isMember();
+        allow create: if isMember()
+          && request.resource.data.amountMinor is int
+          && request.resource.data.amountMinor > 0
+          && request.resource.data.from in memberIds()
+          && request.resource.data.to in memberIds();
+      }
+    }
+
+    // Invite codes: can be looked up one by one, never listed.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.auth.uid in
+        getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
+          .data.memberIds;
+      allow delete: if signedIn() && request.auth.uid in
+        get(/databases/$(database)/documents/groups/$(resource.data.groupId))
+          .data.memberIds;
+    }
+  }
+}

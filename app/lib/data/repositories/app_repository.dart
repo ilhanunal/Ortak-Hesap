@@ -41,20 +41,48 @@ class ActivityItem {
   final bool incoming;
 }
 
+/// What the Join screen shows about a group before joining it.
+class InvitePreview {
+  const InvitePreview({
+    required this.groupId,
+    required this.name,
+    required this.alreadyMember,
+    this.memberCount,
+  });
+
+  final String groupId;
+  final String name;
+  final bool alreadyMember;
+
+  /// Unknown (null) when the data source does not expose it to non-members.
+  final int? memberCount;
+}
+
 /// The contract between ViewModels and data (architecture PDF, section 6).
 ///
-/// Today it is implemented by an in-memory repository with local persistence
-/// of settings; a Firebase implementation can replace it without touching any
-/// ViewModel or screen.
+/// Implemented by `FirebaseRepository` (cloud, real accounts) and by
+/// `LocalRepository` (on-device demo data, used in tests and as a fallback).
+/// ViewModels and screens only know this class.
 abstract class AppRepository extends ChangeNotifier {
   bool get isSignedIn;
   Member get currentUser;
+  String get currentUserEmail;
+
+  /// True for the Firebase implementation.
+  bool get isCloud => false;
+
+  /// True while the first data of a signed-in user is still on its way.
+  bool get isLoading => false;
+
+  /// Set while the cloud data cannot be read or saved.
+  String? get syncError => null;
 
   Future<void> signIn({
     required String email,
     required String password,
     bool createAccount = false,
   });
+  Future<void> signInWithGoogle();
   Future<void> signOut();
 
   /// Groups the current user belongs to.
@@ -62,14 +90,13 @@ abstract class AppRepository extends ChangeNotifier {
   Group groupById(String id);
 
   /// Looks a group up by invite code (used for the preview on S4).
-  Group? groupByInviteCode(String code);
+  Future<InvitePreview?> findInvite(String code);
   Member memberById(String id);
   List<Member> membersOf(String groupId);
 
   /// Newest first.
   List<Expense> expensesOf(String groupId);
   List<Settlement> settlementsOf(String groupId);
-  List<ActivityItem> get activity;
 
   String nextId(String prefix);
   Future<Group> createGroup({
@@ -81,7 +108,7 @@ abstract class AppRepository extends ChangeNotifier {
   Future<void> addExpense(Expense expense);
   Future<void> addSettlement(Settlement settlement);
 
-  /// Replaces all data with the demo data (useful before a presentation).
+  /// Recreates the demo data (useful before a presentation).
   Future<void> resetDemoData();
 
   /// memberId -> balance in minor units (positive = is owed money).
@@ -95,4 +122,42 @@ abstract class AppRepository extends ChangeNotifier {
   }
 
   int myBalanceOf(String groupId) => balancesOf(groupId)[currentUser.id] ?? 0;
+
+  /// Feed of all groups, newest first.
+  List<ActivityItem> get activity {
+    final me = currentUser.id;
+    String name(String id) =>
+        id == me ? 'You' : memberById(id).name.split(' ').first;
+    final items = <ActivityItem>[];
+    for (final g in groups) {
+      for (final e in expensesOf(g.id)) {
+        items.add(ActivityItem(
+          id: e.id,
+          kind: ActivityKind.expense,
+          groupId: g.id,
+          groupName: g.name,
+          actorId: e.paidBy,
+          text: '${name(e.paidBy)} added “${e.title}”',
+          date: e.date,
+          amountMinor: e.amountMinor,
+        ));
+      }
+      for (final s in settlementsOf(g.id)) {
+        final toMe = s.to == me;
+        items.add(ActivityItem(
+          id: s.id,
+          kind: ActivityKind.settlement,
+          groupId: g.id,
+          groupName: g.name,
+          actorId: s.from,
+          text: '${name(s.from)} paid ${toMe ? 'you' : name(s.to)} back',
+          date: s.date,
+          amountMinor: s.amountMinor,
+          incoming: toMe,
+        ));
+      }
+    }
+    items.sort((a, b) => b.date.compareTo(a.date));
+    return items;
+  }
 }

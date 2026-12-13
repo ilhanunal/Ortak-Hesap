@@ -42,10 +42,25 @@ class _GroupsView extends StatelessWidget {
           ),
         ],
       ),
-      body: vm.hasGroups
+      body: vm.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : vm.hasGroups
           ? ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
+                if (vm.syncError != null) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.sync_problem, color: s.error),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(vm.syncError!,
+                            style: t.bodyMedium?.copyWith(color: s.error)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 SummaryCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,6 +110,11 @@ class _GroupsView extends StatelessWidget {
                     child: const Text('Join with a code'),
                   ),
                 ),
+                if (vm.isCloud)
+                  TextButton(
+                    onPressed: vm.loadDemoData,
+                    child: const Text('Load demo data'),
+                  ),
               ],
             ),
       floatingActionButton: vm.hasGroups

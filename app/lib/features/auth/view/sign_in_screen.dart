@@ -85,7 +85,9 @@ class _SignInViewState extends State<_SignInView> {
                   onSubmitted: (_) => vm.submit(_email.text, _password.text),
                   decoration: InputDecoration(
                     labelText: 'Password',
-                    helperText: 'Demo: any e-mail and 6+ characters',
+                    helperText: vm.isCloud
+                        ? 'At least 6 characters'
+                        : 'Demo: any e-mail and 6+ characters',
                     suffixIcon: IconButton(
                       tooltip: vm.obscurePassword ? 'Show password' : 'Hide password',
                       icon: Icon(vm.obscurePassword
@@ -142,7 +144,7 @@ class _SignInViewState extends State<_SignInView> {
                   height: 48,
                   child: OutlinedButton(
                     onPressed:
-                        vm.loading ? null : vm.continueWithGoogleDemo,
+                        vm.loading ? null : vm.continueWithGoogle,
                     child: const Text('Continue with Google'),
                   ),
                 ),

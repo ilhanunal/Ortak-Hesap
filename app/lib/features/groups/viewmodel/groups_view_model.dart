@@ -14,6 +14,10 @@ class GroupsViewModel extends RepoViewModel {
 
   Member get me => repo.currentUser;
   bool get hasGroups => repo.groups.isNotEmpty;
+  bool get isLoading => repo.isLoading;
+  bool get isCloud => repo.isCloud;
+  String? get syncError => repo.syncError;
+  Future<void> loadDemoData() => repo.resetDemoData();
 
   List<GroupTile> get tiles => [
         for (final g in repo.groups) GroupTile(g, repo.myBalanceOf(g.id)),

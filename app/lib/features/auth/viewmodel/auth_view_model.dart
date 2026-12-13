@@ -52,8 +52,23 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  /// Demo shortcut for "Continue with Google". The real OAuth 2.0 flow
-  /// (google_sign_in + Firebase Auth) replaces this when Firebase is added.
-  Future<void> continueWithGoogleDemo() =>
-      submit('ilhan.unal@std.yildiz.edu.tr', 'google-demo');
+  bool get isCloud => _repo.isCloud;
+
+  /// "Continue with Google": OAuth through Firebase, or the demo user when
+  /// the app runs without Firebase.
+  Future<void> continueWithGoogle() async {
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _repo.signInWithGoogle();
+    } on AuthException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Google sign-in did not work. Please try again.';
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
 }

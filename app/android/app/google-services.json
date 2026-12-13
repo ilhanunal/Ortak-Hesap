@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "337453333588",
+    "project_id": "ortak--hesap",
+    "storage_bucket": "ortak--hesap.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:337453333588:android:ef07e99ed2818aa9e781c1",
+        "android_client_info": {
+          "package_name": "tr.edu.yildiz.team5.ortak_hesap"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "337453333588-euqlsbp1bkpaeevclt6t5ogdv0lvavkd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tr.edu.yildiz.team5.ortak_hesap",
+            "certificate_hash": "4026447a2323fc475c7b8ab87c6a0ffd8e370fd8"
+          }
+        },
+        {
+          "client_id": "337453333588-h4rqnqd7qosot2pre2pjf06dchhqh673.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCoK_IY7vfN1dlHvuZejN5KTGLU3h0phvE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "337453333588-h4rqnqd7qosot2pre2pjf06dchhqh673.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -17,7 +17,7 @@ class JoinGroupScreen extends StatelessWidget {
   Widget build(BuildContext context) => ChangeNotifierProvider(
         create: (c) {
           final vm = JoinGroupViewModel(c.read<AppRepository>());
-          if (initialCode != null) vm.code = initialCode!.toUpperCase();
+          if (initialCode != null) vm.setCode(initialCode!);
           return vm;
         },
         child: _JoinGroupView(initialCode: initialCode),
@@ -62,6 +62,7 @@ class _JoinGroupView extends StatelessWidget {
             onChanged: vm.setCode,
           ),
           const SizedBox(height: 8),
+          if (vm.looking) const LinearProgressIndicator(),
           if (preview != null)
             Container(
               padding: const EdgeInsets.all(16),
@@ -81,7 +82,9 @@ class _JoinGroupView extends StatelessWidget {
                             style: t.titleMedium
                                 ?.copyWith(color: s.onPrimaryContainer)),
                         Text(
-                          '${preview.name} · ${preview.memberIds.length} members',
+                          preview.memberCount == null
+                              ? preview.name
+                              : '${preview.name} · ${preview.memberCount} members',
                           style: t.bodyMedium
                               ?.copyWith(color: s.onPrimaryContainer),
                         ),

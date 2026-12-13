@@ -15,9 +15,9 @@ class GroupDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-        create: (c) => GroupDetailViewModel(c.read<AppRepository>(), groupId),
-        child: const _GroupDetailView(),
-      );
+    create: (c) => GroupDetailViewModel(c.read<AppRepository>(), groupId),
+    child: const _GroupDetailView(),
+  );
 }
 
 String _dayLabel(DateTime day) {
@@ -56,14 +56,21 @@ class _GroupDetailView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Your balance',
-                    style: t.labelLarge?.copyWith(color: s.onPrimaryContainer)),
+                Text(
+                  'Your balance',
+                  style: t.labelLarge?.copyWith(color: s.onPrimaryContainer),
+                ),
                 const SizedBox(height: 4),
-                BalanceText(vm.myBalance,
-                    style: t.displaySmall, semanticLabel: vm.balanceLabel),
+                BalanceText(
+                  vm.myBalance,
+                  style: t.displaySmall,
+                  semanticLabel: vm.balanceLabel,
+                ),
                 const SizedBox(height: 4),
-                Text(vm.balanceLabel,
-                    style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
+                Text(
+                  vm.balanceLabel,
+                  style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant),
+                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -99,8 +106,10 @@ class _GroupDetailView extends StatelessWidget {
             ),
           for (final section in sections) ...[
             const SizedBox(height: 12),
-            Text(_dayLabel(section.day),
-                style: t.labelMedium?.copyWith(color: s.onSurfaceVariant)),
+            Text(
+              _dayLabel(section.day),
+              style: t.labelMedium?.copyWith(color: s.onSurfaceVariant),
+            ),
             for (final row in section.rows) _ExpenseTile(row: row),
           ],
         ],
@@ -119,29 +128,37 @@ class _GroupDetailView extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Members', style: t.titleLarge),
-              const SizedBox(height: 8),
-              for (final m in vm.members)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Avatar(m.name),
-                  title: Text(
-                      m.id == vm.repo.currentUser.id ? '${m.name} (you)' : m.name),
-                  trailing: BalanceText(vm.balances[m.id] ?? 0, signed: true),
-                ),
-              if (vm.group.inviteCode != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('Invite code: ${vm.group.inviteCode}',
-                      style: t.bodyMedium),
-                ),
-            ],
+        child: ListenableBuilder(
+          listenable: vm,
+          builder: (context, _) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Members', style: t.titleLarge),
+                const SizedBox(height: 8),
+                for (final m in vm.members)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Avatar(m.name),
+                    title: Text(
+                      m.id == vm.repo.currentUser.id
+                          ? '${m.name} (you)'
+                          : m.name,
+                    ),
+                    trailing: BalanceText(vm.balances[m.id] ?? 0, signed: true),
+                  ),
+                if (vm.group.inviteCode != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Invite code: ${vm.group.inviteCode}',
+                      style: t.bodyMedium,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -174,8 +191,10 @@ class _ExpenseTile extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration:
-                  BoxDecoration(color: s.primaryContainer, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: s.primaryContainer,
+                shape: BoxShape.circle,
+              ),
               child: Icon(Icons.receipt_long, size: 20, color: s.primary),
             ),
             const SizedBox(width: 12),
@@ -184,8 +203,10 @@ class _ExpenseTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(e.title, style: t.titleMedium),
-                  Text(row.payerLabel,
-                      style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
+                  Text(
+                    row.payerLabel,
+                    style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant),
+                  ),
                 ],
               ),
             ),
@@ -193,8 +214,10 @@ class _ExpenseTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(formatTry(e.amountMinor), style: t.titleMedium),
-                Text(shareText,
-                    style: t.labelSmall?.copyWith(color: shareColor)),
+                Text(
+                  shareText,
+                  style: t.labelSmall?.copyWith(color: shareColor),
+                ),
               ],
             ),
           ],

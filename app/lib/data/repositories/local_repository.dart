@@ -57,6 +57,9 @@ class LocalRepository extends AppRepository {
   Member get currentUser => _me;
 
   @override
+  String get currentUserEmail => 'ilhan.unal@std.yildiz.edu.tr';
+
+  @override
   String nextId(String prefix) {
     _idCounter++;
     return '$prefix$_idCounter';
@@ -79,6 +82,11 @@ class LocalRepository extends AppRepository {
     notifyListeners();
   }
 
+  /// Demo shortcut; the real OAuth flow lives in FirebaseRepository.
+  @override
+  Future<void> signInWithGoogle() =>
+      signIn(email: currentUserEmail, password: 'google-demo');
+
   @override
   Future<void> signOut() async {
     _signedIn = false;
@@ -93,13 +101,24 @@ class LocalRepository extends AppRepository {
   @override
   Group groupById(String id) => _groups.firstWhere((g) => g.id == id);
 
-  @override
-  Group? groupByInviteCode(String code) {
+  Group? _byCode(String code) {
     final c = code.trim().toUpperCase();
     for (final g in _groups) {
       if (g.inviteCode == c) return g;
     }
     return null;
+  }
+
+  @override
+  Future<InvitePreview?> findInvite(String code) async {
+    final g = _byCode(code);
+    if (g == null) return null;
+    return InvitePreview(
+      groupId: g.id,
+      name: g.name,
+      memberCount: g.memberIds.length,
+      alreadyMember: g.memberIds.contains(_me.id),
+    );
   }
 
   @override
@@ -119,43 +138,6 @@ class LocalRepository extends AppRepository {
   @override
   List<Settlement> settlementsOf(String groupId) =>
       _settlements.where((s) => s.groupId == groupId).toList();
-
-  @override
-  List<ActivityItem> get activity {
-    final items = <ActivityItem>[];
-    String name(String id) =>
-        id == _me.id ? 'You' : memberById(id).name.split(' ').first;
-    for (final g in groups) {
-      for (final e in _expenses.where((e) => e.groupId == g.id)) {
-        items.add(ActivityItem(
-          id: e.id,
-          kind: ActivityKind.expense,
-          groupId: g.id,
-          groupName: g.name,
-          actorId: e.paidBy,
-          text: '${name(e.paidBy)} added “${e.title}”',
-          date: e.date,
-          amountMinor: e.amountMinor,
-        ));
-      }
-      for (final s in _settlements.where((s) => s.groupId == g.id)) {
-        final toMe = s.to == _me.id;
-        items.add(ActivityItem(
-          id: s.id,
-          kind: ActivityKind.settlement,
-          groupId: g.id,
-          groupName: g.name,
-          actorId: s.from,
-          text: '${name(s.from)} paid ${toMe ? 'you' : name(s.to)} back',
-          date: s.date,
-          amountMinor: s.amountMinor,
-          incoming: toMe,
-        ));
-      }
-    }
-    items.sort((a, b) => b.date.compareTo(a.date));
-    return items;
-  }
 
   @override
   Future<Group> createGroup({
@@ -178,7 +160,7 @@ class LocalRepository extends AppRepository {
 
   @override
   Future<Group?> joinGroup(String code) async {
-    final g = groupByInviteCode(code);
+    final g = _byCode(code);
     if (g == null) return null;
     if (!g.memberIds.contains(_me.id)) {
       final i = _groups.indexWhere((x) => x.id == g.id);

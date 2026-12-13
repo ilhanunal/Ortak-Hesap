@@ -17,8 +17,8 @@ class ProfileScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Reset demo data?'),
         content: const Text(
-          'All groups, expenses and payments you added will be replaced by the '
-          'original demo data.',
+          'The demo groups are created again with their original numbers. '
+          'Changes you made inside them are lost.',
         ),
         actions: [
           TextButton(
@@ -58,7 +58,7 @@ class ProfileScreen extends StatelessWidget {
               Avatar(me.name, size: 72, filled: true),
               const SizedBox(height: 8),
               Text(me.name, style: t.titleLarge),
-              Text('ilhan.unal@std.yildiz.edu.tr',
+              Text(repo.currentUserEmail,
                   style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
             ],
           ),
