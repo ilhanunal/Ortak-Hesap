@@ -33,6 +33,24 @@ class SettingsController extends ChangeNotifier {
     await _prefs?.setString(_kTheme, mode.name);
   }
 
+  /// Monthly budget of a group in kuruş, or null if none was set.
+  int? budgetFor(String groupId) =>
+      _budgets[groupId] ?? _prefs?.getInt('budget_$groupId');
+
+  Future<void> setBudget(String groupId, int? minor) async {
+    if (minor == null || minor <= 0) {
+      _budgets.remove(groupId);
+      notifyListeners();
+      await _prefs?.remove('budget_$groupId');
+    } else {
+      _budgets[groupId] = minor;
+      notifyListeners();
+      await _prefs?.setInt('budget_$groupId', minor);
+    }
+  }
+
+  final Map<String, int> _budgets = {};
+
   Future<void> setNotifications(bool enabled) async {
     _notifications = enabled;
     notifyListeners();

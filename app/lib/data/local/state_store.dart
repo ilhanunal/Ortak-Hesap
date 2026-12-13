@@ -14,25 +14,26 @@ abstract class StateStore {
 /// Production store: SharedPreferences (Android shared preferences / browser
 /// local storage).
 class SharedPrefsStateStore implements StateStore {
-  SharedPrefsStateStore([SharedPreferences? prefs]) : _prefs = prefs;
+  SharedPrefsStateStore({this.key = 'ortak_hesap_state_v1'});
 
-  static const _key = 'ortak_hesap_state_v1';
+  /// Name under which the text is stored (one key per kind of data).
+  final String key;
   SharedPreferences? _prefs;
 
   Future<SharedPreferences> get _p async =>
       _prefs ??= await SharedPreferences.getInstance();
 
   @override
-  Future<String?> read() async => (await _p).getString(_key);
+  Future<String?> read() async => (await _p).getString(key);
 
   @override
   Future<void> write(String json) async {
-    await (await _p).setString(_key, json);
+    await (await _p).setString(key, json);
   }
 
   @override
   Future<void> clear() async {
-    await (await _p).remove(_key);
+    await (await _p).remove(key);
   }
 }
 

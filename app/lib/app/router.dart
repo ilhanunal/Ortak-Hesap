@@ -11,6 +11,7 @@ import '../features/groups/view/create_group_screen.dart';
 import '../features/groups/view/group_detail_screen.dart';
 import '../features/groups/view/groups_screen.dart';
 import '../features/groups/view/join_group_screen.dart';
+import '../features/insights/view/insights_screen.dart';
 import '../features/profile/view/profile_screen.dart';
 import 'shell.dart';
 
@@ -116,6 +117,12 @@ GoRouter buildRouter(AppRepository repo) {
             parentNavigatorKey: rootKey,
             builder: (context, state) =>
                 AddExpenseScreen(groupId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'insights',
+            parentNavigatorKey: rootKey,
+            builder: (context, state) =>
+                InsightsScreen(groupId: state.pathParameters['id']!),
           ),
           GoRoute(
             path: 'balances',

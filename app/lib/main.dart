@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +7,7 @@ import 'app/router.dart';
 import 'app/settings.dart';
 import 'app/theme.dart';
 import 'data/local/state_store.dart';
+import 'data/rates/rates_repository.dart';
 import 'data/repositories/app_repository.dart';
 import 'data/repositories/local_repository.dart';
 
@@ -24,10 +26,14 @@ class OrtakHesapApp extends StatefulWidget {
     super.key,
     required this.repository,
     required this.settings,
+    this.rates,
   });
 
   final AppRepository repository;
   final SettingsController settings;
+
+  /// Exchange rate source; tests pass a fake one.
+  final RatesRepository? rates;
 
   @override
   State<OrtakHesapApp> createState() => _OrtakHesapAppState();
@@ -35,6 +41,11 @@ class OrtakHesapApp extends StatefulWidget {
 
 class _OrtakHesapAppState extends State<OrtakHesapApp> {
   late final GoRouter _router = buildRouter(widget.repository);
+  late final RatesRepository _rates = widget.rates ??
+      RatesRepository(
+        client: http.Client(),
+        cache: SharedPrefsStateStore(key: 'ortak_hesap_rates_v1'),
+      );
 
   @override
   void dispose() {
@@ -46,6 +57,7 @@ class _OrtakHesapAppState extends State<OrtakHesapApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<RatesRepository>.value(value: _rates),
         ChangeNotifierProvider<AppRepository>.value(value: widget.repository),
         ChangeNotifierProvider<SettingsController>.value(
             value: widget.settings),

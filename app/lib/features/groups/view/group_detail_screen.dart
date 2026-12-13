@@ -39,7 +39,16 @@ class _GroupDetailView extends StatelessWidget {
     final s = Theme.of(context).colorScheme;
     final sections = vm.sections;
     return Scaffold(
-      appBar: AppBar(title: Text(vm.group.name)),
+      appBar: AppBar(
+        title: Text(vm.group.name),
+        actions: [
+          IconButton(
+            tooltip: 'Insights',
+            icon: const Icon(Icons.bar_chart),
+            onPressed: () => context.push('/group/${vm.groupId}/insights'),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
