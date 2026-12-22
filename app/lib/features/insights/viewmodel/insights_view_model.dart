@@ -2,6 +2,7 @@ import '../../../core/insights.dart';
 import '../../../core/view_model.dart';
 import '../../../data/models/models.dart';
 import '../../../data/rates/rates_repository.dart';
+import '../../../l10n/loc.dart';
 
 /// State of the Insights screen: spending chart, budget forecast and the
 /// month's total in other currencies (loaded from the network).
@@ -17,7 +18,7 @@ class InsightsViewModel extends RepoViewModel {
   final DateTime now;
 
   RatesResult? rates;
-  String? ratesError;
+  Msg? ratesError;
   bool loadingRates = false;
   bool _disposed = false;
 
@@ -38,8 +39,8 @@ class InsightsViewModel extends RepoViewModel {
 
   Map<String, int> get paid => paidByMember(group.memberIds, _month);
 
-  String nameOf(Member m) =>
-      m.id == repo.currentUser.id ? 'You' : m.name.split(' ').first;
+  String nameOf(Member m, Loc l) =>
+      m.id == repo.currentUser.id ? l.t('You') : m.name.split(' ').first;
 
   Future<void> loadRates() async {
     loadingRates = true;
@@ -48,7 +49,7 @@ class InsightsViewModel extends RepoViewModel {
     try {
       rates = await _ratesRepository.fetch();
     } on RatesException catch (e) {
-      ratesError = e.message;
+      ratesError = Msg(e.message);
     } finally {
       loadingRates = false;
       _notify();

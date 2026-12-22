@@ -39,8 +39,8 @@ void main() {
     expect(find.text('My Groups'), findsOneWidget);
     expect(find.text('Flat 4B'), findsOneWidget);
     expect(find.text('Eskişehir Trip'), findsOneWidget);
-    expect(find.textContaining('120,00'), findsOneWidget); // Flat 4B: owed
-    expect(find.textContaining('50,00'), findsWidgets); // Trip: you owe
+    expect(find.textContaining('120.00'), findsOneWidget); // Flat 4B: owed
+    expect(find.textContaining('50.00'), findsWidgets); // Trip: you owe
   });
 
   testWidgets('add an expense and see it in the group', (tester) async {

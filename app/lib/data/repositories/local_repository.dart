@@ -172,6 +172,21 @@ class LocalRepository extends AppRepository {
   }
 
   @override
+  Future<void> leaveGroup(String groupId) async {
+    final i = _groups.indexWhere((g) => g.id == groupId);
+    if (i < 0) return;
+    if (myBalanceOf(groupId) != 0) {
+      throw const GroupException(unsettledBalanceMessage);
+    }
+    _groups[i] = _groups[i].copyWith(memberIds: [
+      for (final id in _groups[i].memberIds)
+        if (id != _me.id) id,
+    ]);
+    _persist();
+    notifyListeners();
+  }
+
+  @override
   Future<void> addExpense(Expense expense) async {
     _expenses.add(expense);
     _persist();

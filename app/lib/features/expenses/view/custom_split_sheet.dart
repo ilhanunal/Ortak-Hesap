@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/money.dart';
 import '../../../ui/widgets.dart';
 import '../viewmodel/add_expense_view_model.dart';
 
@@ -38,7 +37,8 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
     final start = widget.vm.customStart;
     _controllers = {
       for (final m in widget.vm.members)
-        m.id: TextEditingController(text: formatAmount(start[m.id] ?? 0)),
+        m.id: TextEditingController(
+            text: widget.vm.loc.plainShown(start[m.id] ?? 0)),
     };
   }
 
@@ -51,7 +51,8 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
   }
 
   Map<String, int> get _values => {
-        for (final e in _controllers.entries) e.key: parseAmount(e.value.text) ?? 0,
+        for (final e in _controllers.entries)
+          e.key: widget.vm.loc.parse(e.value.text) ?? 0,
       };
 
   int get _assigned => _values.values.fold(0, (a, b) => a + b);
@@ -59,6 +60,7 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = widget.vm.loc;
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
     final remaining = _remaining;
@@ -73,8 +75,8 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Custom split', style: t.titleLarge)),
-                Text(formatTry(_total), style: t.titleMedium),
+                Expanded(child: Text(loc.t('Custom split'), style: t.titleLarge)),
+                Text(loc.moneyShown(_total), style: t.titleMedium),
               ],
             ),
             const SizedBox(height: 12),
@@ -87,7 +89,9 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                          m.id == widget.vm.repo.currentUser.id ? 'You' : m.name,
+                          m.id == widget.vm.repo.currentUser.id
+                              ? loc.t('You')
+                              : m.name,
                           style: t.bodyLarge),
                     ),
                     SizedBox(
@@ -100,8 +104,8 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                         ],
-                        decoration: const InputDecoration(
-                          prefixText: '₺ ',
+                        decoration: InputDecoration(
+                          prefixText: '${loc.symbol} ',
                           isDense: true,
                         ),
                         onChanged: (_) => setState(() {}),
@@ -126,10 +130,18 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
                   Expanded(
                     child: Text(
                       ok
-                          ? 'All ${formatTry(_total)} assigned'
+                          ? loc.t('All {total} assigned',
+                              {'total': loc.moneyShown(_total)})
                           : remaining > 0
-                              ? '${formatTry(remaining)} left to assign (${formatTry(_assigned)} of ${formatTry(_total)})'
-                              : '${formatTry(-remaining)} over the total',
+                              ? loc.t(
+                                  '{amount} left to assign ({assigned} of {total})',
+                                  {
+                                    'amount': loc.moneyShown(remaining),
+                                    'assigned': loc.moneyShown(_assigned),
+                                    'total': loc.moneyShown(_total),
+                                  })
+                              : loc.t('{amount} over the total',
+                                  {'amount': loc.moneyShown(-remaining)}),
                       style: t.labelLarge?.copyWith(
                           color: ok ? s.onPrimaryContainer : s.tertiary),
                     ),
@@ -143,7 +155,7 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(loc.t('Cancel')),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -155,7 +167,7 @@ class _CustomSplitSheetState extends State<_CustomSplitSheet> {
                             Navigator.of(context).pop();
                           }
                         : null,
-                    child: const Text('Apply'),
+                    child: Text(loc.t('Apply')),
                   ),
                 ),
               ],

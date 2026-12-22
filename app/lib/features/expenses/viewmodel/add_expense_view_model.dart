@@ -1,6 +1,7 @@
 import '../../../core/money.dart';
 import '../../../core/view_model.dart';
 import '../../../data/models/models.dart';
+import '../../../l10n/loc.dart';
 
 /// S6 / S6b: form state and validation for a new expense.
 ///
@@ -8,14 +9,19 @@ import '../../../data/models/models.dart';
 /// custom -> the user types an amount per member.
 /// Decision D4 "total = amount?": a custom split can only be applied when the
 /// shares add up to the amount; otherwise the remaining difference is shown.
+///
+/// The user types and sees amounts in the currency chosen in the settings
+/// ([loc]); everything here is in that currency until [save], which converts
+/// to lira, the currency the data is stored in.
 class AddExpenseViewModel extends RepoViewModel {
-  AddExpenseViewModel(super.repo, this.groupId)
+  AddExpenseViewModel(super.repo, this.groupId, this.loc)
       : members = repo.membersOf(groupId),
         payerId = repo.currentUser.id {
     _participants.addAll(members.map((m) => m.id));
   }
 
   final String groupId;
+  final Loc loc;
   final List<Member> members;
 
   String amountText = '';
@@ -28,7 +34,8 @@ class AddExpenseViewModel extends RepoViewModel {
   final Set<String> _participants = {};
   Map<String, int> _custom = {};
 
-  int? get amountMinor => parseAmount(amountText);
+  /// The typed amount in minor units of the shown currency.
+  int? get amountMinor => loc.parse(amountText);
   int get _total => amountMinor ?? 0;
 
   bool isParticipant(String id) => _participants.contains(id);
@@ -48,21 +55,24 @@ class AddExpenseViewModel extends RepoViewModel {
 
   // ------------------------------------------------------------- errors
 
-  String? get amountError =>
+  Msg? get amountError =>
       submitted && (amountMinor == null || amountMinor! <= 0)
-          ? 'Enter an amount greater than zero'
+          ? const Msg('Enter an amount greater than zero')
           : null;
 
-  String? get titleError =>
-      submitted && title.trim().isEmpty ? 'Add a short description' : null;
+  Msg? get titleError => submitted && title.trim().isEmpty
+      ? const Msg('Add a short description')
+      : null;
 
-  String? get splitError {
+  Msg? get splitError {
     if (!submitted) return null;
-    if (shares.isEmpty) return 'Choose at least one person';
+    if (shares.isEmpty) return const Msg('Choose at least one person');
     if (remainingMinor != 0) {
       return remainingMinor > 0
-          ? '${formatTry(remainingMinor)} left to assign'
-          : '${formatTry(-remainingMinor)} over the total';
+          ? Msg('{amount} left to assign',
+              {'amount': loc.moneyShown(remainingMinor)})
+          : Msg('{amount} over the total',
+              {'amount': loc.moneyShown(-remainingMinor)});
     }
     return null;
   }
@@ -132,13 +142,15 @@ class AddExpenseViewModel extends RepoViewModel {
     saving = true;
     notifyListeners();
     try {
+      // Stored in lira; the shares are scaled so they still add up exactly.
+      final totalTry = loc.toTry(_total);
       await repo.addExpense(Expense(
         id: repo.nextId('e'),
         groupId: groupId,
         title: title.trim(),
-        amountMinor: _total,
+        amountMinor: totalTry,
         paidBy: payerId,
-        shares: shares,
+        shares: scaleShares(shares, totalTry),
         date: DateTime.now(),
         splitType: splitType,
       ));

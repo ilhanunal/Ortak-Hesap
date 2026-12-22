@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/models/models.dart';
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 
 /// S4: join a group with an invite code. Shows a preview once the code
 /// matches a group. The lookup may go over the network.
@@ -14,7 +15,7 @@ class JoinGroupViewModel extends ChangeNotifier {
   bool looking = false;
   bool joining = false;
   InvitePreview? preview;
-  String? error;
+  Msg? error;
   bool _disposed = false;
 
   static const codeLength = 4;
@@ -32,14 +33,14 @@ class JoinGroupViewModel extends ChangeNotifier {
 
     final wanted = code;
     InvitePreview? found;
-    String? problem;
+    Msg? problem;
     try {
       found = await _repo.findInvite(wanted);
       if (found == null) {
-        problem = 'No group found with this code. Check it and try again.';
+        problem = const Msg('No group found with this code. Check it and try again.');
       }
     } catch (_) {
-      problem = 'Could not check the code. Are you online?';
+      problem = const Msg('Could not check the code. Are you online?');
     }
     // The user may have typed something else while we were waiting.
     if (wanted != code) return;
@@ -57,7 +58,7 @@ class JoinGroupViewModel extends ChangeNotifier {
     try {
       return await _repo.joinGroup(code);
     } catch (_) {
-      error = 'Could not join. Check your connection and try again.';
+      error = const Msg('Could not join. Check your connection and try again.');
       return null;
     } finally {
       joining = false;

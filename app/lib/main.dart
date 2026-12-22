@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -16,9 +17,14 @@ import 'data/repositories/app_repository.dart';
 import 'data/repositories/firebase_repository.dart';
 import 'data/repositories/local_repository.dart';
 import 'firebase_options.dart';
+import 'notifications/notification_controller.dart';
+import 'notifications/notifier.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Month and day names for the two languages of the app.
+  await initializeDateFormatting('tr');
+  await initializeDateFormatting('en');
   final settings = await SettingsController.load();
   final repository = await _openRepository();
   runApp(OrtakHesapApp(repository: repository, settings: settings));
@@ -56,6 +62,7 @@ class OrtakHesapApp extends StatefulWidget {
     required this.repository,
     required this.settings,
     this.rates,
+    this.notifier,
   });
 
   final AppRepository repository;
@@ -63,6 +70,9 @@ class OrtakHesapApp extends StatefulWidget {
 
   /// Exchange rate source; tests pass a fake one.
   final RatesRepository? rates;
+
+  /// Shows system notifications; tests pass a fake one.
+  final Notifier? notifier;
 
   @override
   State<OrtakHesapApp> createState() => _OrtakHesapAppState();
@@ -76,8 +86,22 @@ class _OrtakHesapAppState extends State<OrtakHesapApp> {
         cache: SharedPrefsStateStore(key: 'ortak_hesap_rates_v1'),
       );
 
+  late final NotificationController _notifications = NotificationController(
+    repo: widget.repository,
+    settings: widget.settings,
+    notifier: widget.notifier ?? PluginNotifier(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.settings.attachRates(_rates);
+    _notifications.start();
+  }
+
   @override
   void dispose() {
+    _notifications.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -87,6 +111,7 @@ class _OrtakHesapAppState extends State<OrtakHesapApp> {
     return MultiProvider(
       providers: [
         Provider<RatesRepository>.value(value: _rates),
+        Provider<NotificationController>.value(value: _notifications),
         ChangeNotifierProvider<AppRepository>.value(value: widget.repository),
         ChangeNotifierProvider<SettingsController>.value(
             value: widget.settings),
@@ -98,6 +123,9 @@ class _OrtakHesapAppState extends State<OrtakHesapApp> {
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
           themeMode: settings.themeMode,
+          locale: Locale(settings.language),
+          supportedLocales: const [Locale('en'), Locale('tr')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           routerConfig: _router,
         ),
       ),

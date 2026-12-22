@@ -1,9 +1,8 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/money.dart';
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 import '../../../ui/widgets.dart';
 import '../viewmodel/activity_view_model.dart';
 
@@ -18,14 +17,14 @@ class ActivityScreen extends StatelessWidget {
       );
 }
 
-String _dayLabel(DateTime d) {
+String _dayLabel(Loc loc, DateTime d) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(d.year, d.month, d.day);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Yesterday';
-  return DateFormat('d MMMM').format(day);
+  if (diff == 0) return loc.t('Today');
+  if (diff == 1) return loc.t('Yesterday');
+  return loc.date(day, 'd MMMM');
 }
 
 class _ActivityView extends StatelessWidget {
@@ -34,19 +33,20 @@ class _ActivityView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<ActivityViewModel>();
+    final loc = context.loc;
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
-    const labels = {
-      ActivityFilter.all: 'All',
-      ActivityFilter.expenses: 'Expenses',
-      ActivityFilter.settlements: 'Settlements',
+    final labels = {
+      ActivityFilter.all: loc.t('All'),
+      ActivityFilter.expenses: loc.t('Expenses'),
+      ActivityFilter.settlements: loc.t('Settlements'),
     };
     final items = vm.items;
 
     final children = <Widget>[];
     String? lastDay;
     for (final item in items) {
-      final label = _dayLabel(item.date);
+      final label = _dayLabel(loc, item.date);
       if (label != lastDay) {
         children.add(Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 4),
@@ -65,9 +65,9 @@ class _ActivityView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.text, style: t.titleSmall),
+                  Text(item.text(loc), style: t.titleSmall),
                   Text(
-                    '${item.groupName} · ${DateFormat('HH:mm').format(item.date)}',
+                    '${item.groupName} · ${loc.date(item.date, 'HH:mm')}',
                     style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant),
                   ),
                 ],
@@ -76,8 +76,8 @@ class _ActivityView extends StatelessWidget {
             if (item.amountMinor != null)
               Text(
                 item.incoming
-                    ? '+ ${formatTry(item.amountMinor!)}'
-                    : formatTry(item.amountMinor!),
+                    ? '+ ${loc.money(item.amountMinor!)}'
+                    : loc.money(item.amountMinor!),
                 style: t.titleMedium
                     ?.copyWith(color: item.incoming ? s.primary : s.onSurface),
               ),
@@ -88,7 +88,7 @@ class _ActivityView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Activity'),
+        title: Text(loc.t('Activity')),
         titleTextStyle: t.headlineSmall?.copyWith(color: s.onSurface),
       ),
       body: ListView(
@@ -108,7 +108,7 @@ class _ActivityView extends StatelessWidget {
           if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 48),
-              child: Text('Nothing here yet.',
+              child: Text(loc.t('Nothing here yet.'),
                   textAlign: TextAlign.center,
                   style: t.bodyLarge?.copyWith(color: s.onSurfaceVariant)),
             ),

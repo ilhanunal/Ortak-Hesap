@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/loc.dart';
+
 /// Bottom navigation (Groups, Activity, Profile) around the three tab roots.
 class ShellScaffold extends StatelessWidget {
   const ShellScaffold({super.key, required this.navigationShell});
@@ -17,10 +19,13 @@ class ShellScaffold extends StatelessWidget {
           i,
           initialLocation: i == navigationShell.currentIndex,
         ),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.group), label: 'Groups'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Activity'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
+        destinations: [
+          NavigationDestination(
+              icon: const Icon(Icons.group), label: context.tr('Groups')),
+          NavigationDestination(
+              icon: const Icon(Icons.history), label: context.tr('Activity')),
+          NavigationDestination(
+              icon: const Icon(Icons.person), label: context.tr('Profile')),
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 import '../viewmodel/join_group_view_model.dart';
 
 /// S4: enter an invite code and join the group.
@@ -31,17 +32,18 @@ class _JoinGroupView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<JoinGroupViewModel>();
+    final loc = context.loc;
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
     final preview = vm.preview;
     return Scaffold(
-      appBar: AppBar(title: const Text('Join group')),
+      appBar: AppBar(title: Text(loc.t('Join group'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Enter invite code', style: t.titleLarge),
+          Text(loc.t('Enter invite code'), style: t.titleLarge),
           const SizedBox(height: 8),
-          Text('Ask a flatmate for the 4-character code on their invite screen.',
+          Text(loc.t('Ask a flatmate for the 4-character code on their invite screen.'),
               style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
           const SizedBox(height: 16),
           TextFormField(
@@ -57,7 +59,7 @@ class _JoinGroupView extends StatelessWidget {
             decoration: InputDecoration(
               hintText: 'K7P2',
               counterText: '',
-              errorText: vm.error,
+              errorText: vm.error?.of(loc),
             ),
             onChanged: vm.setCode,
           ),
@@ -78,13 +80,13 @@ class _JoinGroupView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Group found',
+                        Text(loc.t('Group found'),
                             style: t.titleMedium
                                 ?.copyWith(color: s.onPrimaryContainer)),
                         Text(
                           preview.memberCount == null
                               ? preview.name
-                              : '${preview.name} · ${preview.memberCount} members',
+                              : '${preview.name} · ${loc.t('{n} members', {'n': preview.memberCount!})}',
                           style: t.bodyMedium
                               ?.copyWith(color: s.onPrimaryContainer),
                         ),
@@ -106,7 +108,7 @@ class _JoinGroupView extends StatelessWidget {
                         context.pushReplacement('/group/${g.id}');
                       }
                     },
-              child: Text(vm.alreadyMember ? 'Open group' : 'Join group'),
+              child: Text(vm.alreadyMember ? loc.t('Open group') : loc.t('Join group')),
             ),
           ),
         ],

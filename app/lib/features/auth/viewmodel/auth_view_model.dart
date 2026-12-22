@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 
 /// State of the sign-in / sign-up form (screen S1b, decision D1).
 class AuthViewModel extends ChangeNotifier {
@@ -11,7 +12,7 @@ class AuthViewModel extends ChangeNotifier {
   bool createAccount = false;
   bool loading = false;
   bool obscurePassword = true;
-  String? error;
+  Msg? error;
 
   void toggleMode() {
     createAccount = !createAccount;
@@ -29,7 +30,7 @@ class AuthViewModel extends ChangeNotifier {
   Future<void> submit(String email, String password) async {
     final mail = email.trim();
     if (mail.isEmpty || password.isEmpty) {
-      error = 'Please enter your e-mail and password.';
+      error = const Msg('Please enter your e-mail and password.');
       notifyListeners();
       return;
     }
@@ -43,9 +44,9 @@ class AuthViewModel extends ChangeNotifier {
         createAccount: createAccount,
       );
     } on AuthException catch (e) {
-      error = e.message;
+      error = e.msg;
     } catch (_) {
-      error = 'Something went wrong. Please try again.';
+      error = const Msg('Something went wrong. Please try again.');
     } finally {
       loading = false;
       notifyListeners();
@@ -63,9 +64,9 @@ class AuthViewModel extends ChangeNotifier {
     try {
       await _repo.signInWithGoogle();
     } on AuthException catch (e) {
-      error = e.message;
+      error = e.msg;
     } catch (_) {
-      error = 'Google sign-in did not work. Please try again.';
+      error = const Msg('Google sign-in did not work. Please try again.');
     } finally {
       loading = false;
       notifyListeners();

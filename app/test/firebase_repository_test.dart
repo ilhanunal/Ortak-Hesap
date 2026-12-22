@@ -2,7 +2,9 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ortak_hesap/data/models/models.dart';
+import 'package:ortak_hesap/data/repositories/app_repository.dart';
 import 'package:ortak_hesap/data/repositories/firebase_repository.dart';
+import 'package:ortak_hesap/l10n/loc.dart';
 
 /// Runs the Firebase repository against in-memory fakes (no network).
 /// Security rules are not evaluated here.
@@ -15,6 +17,7 @@ MockFirebaseAuth _auth(String uid, String name) => MockFirebaseAuth(
     );
 
 void main() {
+  _eventTests();
   test('demo data has the same numbers as the mockups', () async {
     final db = FakeFirebaseFirestore();
     final repo = FirebaseRepository(auth: _auth('u1', 'Test User'), db: db);
@@ -73,8 +76,8 @@ void main() {
     await _settle();
     expect(second.expensesOf(group.id).map((e) => e.title), ['Internet']);
     expect(second.myBalanceOf(group.id), -15000);
-    expect(second.activity.single.text, contains('Internet'));
-    expect(second.activity.single.text, startsWith('Ada'));
+    expect(second.activity.single.text(const Loc()), contains('Internet'));
+    expect(second.activity.single.text(const Loc()), startsWith('Ada'));
     first.dispose();
     second.dispose();
   });
@@ -98,5 +101,118 @@ void main() {
     expect(repo.isSignedIn, isFalse);
     expect(repo.groups, isEmpty);
     repo.dispose();
+  });
+}
+
+/// What other members do is announced for notifications; the user's own
+/// actions and the data that was already there at start are not.
+void _eventTests() {
+  group('events for notifications', () {
+    test('a member who joins and an expense of another member are announced',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final ada = FirebaseRepository(auth: _auth('a', 'Ada'), db: db);
+      final events = <AppEvent>[];
+      ada.events.listen(events.add);
+      final group = await ada.createGroup(
+          name: 'Flat', type: GroupType.home, inviteCode: 'ev12');
+      await _settle();
+      expect(events, isEmpty, reason: 'own group creation is not news');
+
+      final bora = FirebaseRepository(auth: _auth('b', 'Bora'), db: db);
+      await bora.joinGroup('ev12');
+      await _settle();
+      expect(events.map((e) => e.kind), [AppEventKind.memberJoined]);
+      expect(events.single.actorName, 'Bora');
+      expect(events.single.groupName, 'Flat');
+
+      await bora.addExpense(Expense.equal(
+        id: bora.nextId('e'),
+        groupId: group.id,
+        title: 'Pizza',
+        amountMinor: 20000,
+        paidBy: 'b',
+        memberIds: ['a', 'b'],
+        date: DateTime(2026, 12, 13),
+      ));
+      await _settle();
+      expect(events.last.kind, AppEventKind.expenseAdded);
+      expect(events.last.title, 'Pizza');
+      expect(events.last.amountMinor, 20000);
+      expect(events.last.actorName, 'Bora');
+
+      // Bora paid for the pizza, Ada pays Bora back: Bora is told.
+      final before = events.length;
+      await ada.addSettlement(Settlement(
+        id: ada.nextId('s'),
+        groupId: group.id,
+        from: 'a',
+        to: 'b',
+        amountMinor: 10000,
+        date: DateTime(2026, 12, 13),
+      ));
+      await _settle();
+      expect(events.length, before, reason: 'Ada did it herself');
+      ada.dispose();
+      bora.dispose();
+    });
+
+    test('a payment to the user is announced to the user only', () async {
+      final db = FakeFirebaseFirestore();
+      final ada = FirebaseRepository(auth: _auth('a', 'Ada'), db: db);
+      final group = await ada.createGroup(
+          name: 'Flat', type: GroupType.home, inviteCode: 'pa34');
+      await _settle();
+      final bora = FirebaseRepository(auth: _auth('b', 'Bora'), db: db);
+      await bora.joinGroup('pa34');
+      await _settle();
+      final adaEvents = <AppEvent>[];
+      final boraEvents = <AppEvent>[];
+      ada.events.listen(adaEvents.add);
+      bora.events.listen(boraEvents.add);
+
+      await bora.addSettlement(Settlement(
+        id: bora.nextId('s'),
+        groupId: group.id,
+        from: 'b',
+        to: 'a',
+        amountMinor: 5000,
+        date: DateTime(2026, 12, 13),
+      ));
+      await _settle();
+      expect(adaEvents.single.kind, AppEventKind.paymentReceived);
+      expect(adaEvents.single.actorName, 'Bora');
+      expect(adaEvents.single.amountMinor, 5000);
+      expect(boraEvents, isEmpty);
+      ada.dispose();
+      bora.dispose();
+    });
+
+    test('data that was already there when the app starts is not news',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final ada = FirebaseRepository(auth: _auth('a', 'Ada'), db: db);
+      final group = await ada.createGroup(
+          name: 'Flat', type: GroupType.home, inviteCode: 'ol56');
+      await ada.addExpense(Expense.equal(
+        id: ada.nextId('e'),
+        groupId: group.id,
+        title: 'Old',
+        amountMinor: 1000,
+        paidBy: 'a',
+        memberIds: ['a'],
+        date: DateTime(2026, 12, 1),
+      ));
+      await _settle();
+      ada.dispose();
+
+      final again = FirebaseRepository(auth: _auth('a', 'Ada'), db: db);
+      final events = <AppEvent>[];
+      again.events.listen(events.add);
+      await _settle();
+      expect(again.expensesOf(group.id), hasLength(1));
+      expect(events, isEmpty);
+      again.dispose();
+    });
   });
 }

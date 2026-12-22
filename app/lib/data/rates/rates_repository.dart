@@ -16,7 +16,7 @@ class ExchangeRates {
 
   /// Converts an amount in kuruş to the given currency.
   double convert(int minorTry, String code) =>
-      (minorTry / 100) * (rates[code] ?? 0);
+      (minorTry / 100) * (code == 'TRY' ? 1 : (rates[code] ?? 0));
 
   /// Parses the API answer (also used for the saved copy).
   factory ExchangeRates.fromJson(Map<String, dynamic> json) {

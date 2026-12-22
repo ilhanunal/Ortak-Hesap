@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 import '../viewmodel/auth_view_model.dart';
 
 /// S1b: sign in or create an account.
@@ -36,6 +37,7 @@ class _SignInViewState extends State<_SignInView> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<AuthViewModel>();
+    final loc = context.loc;
     final s = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return Scaffold(
@@ -61,13 +63,16 @@ class _SignInViewState extends State<_SignInView> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(vm.createAccount ? 'Create your account' : 'Welcome back',
+                Text(
+                    vm.createAccount
+                        ? loc.t('Create your account')
+                        : loc.t('Welcome back'),
                     style: t.headlineMedium),
                 const SizedBox(height: 8),
                 Text(
                   vm.createAccount
-                      ? 'Start splitting expenses with your flatmates.'
-                      : 'Sign in to see your groups and balances.',
+                      ? loc.t('Start splitting expenses with your flatmates.')
+                      : loc.t('Sign in to see your groups and balances.'),
                   style: t.bodyLarge?.copyWith(color: s.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),
@@ -75,7 +80,7 @@ class _SignInViewState extends State<_SignInView> {
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: InputDecoration(labelText: loc.t('Email')),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -84,12 +89,14 @@ class _SignInViewState extends State<_SignInView> {
                   autofillHints: const [AutofillHints.password],
                   onSubmitted: (_) => vm.submit(_email.text, _password.text),
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: loc.t('Password'),
                     helperText: vm.isCloud
-                        ? 'At least 6 characters'
-                        : 'Demo: any e-mail and 6+ characters',
+                        ? loc.t('At least 6 characters')
+                        : loc.t('Demo: any e-mail and 6+ characters'),
                     suffixIcon: IconButton(
-                      tooltip: vm.obscurePassword ? 'Show password' : 'Hide password',
+                      tooltip: vm.obscurePassword
+                          ? loc.t('Show password')
+                          : loc.t('Hide password'),
                       icon: Icon(vm.obscurePassword
                           ? Icons.visibility
                           : Icons.visibility_off),
@@ -104,7 +111,7 @@ class _SignInViewState extends State<_SignInView> {
                       Icon(Icons.error_outline, size: 18, color: s.error),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(vm.error!,
+                        child: Text(vm.error!.of(loc),
                             style: t.bodyMedium?.copyWith(color: s.error)),
                       ),
                     ],
@@ -123,7 +130,9 @@ class _SignInViewState extends State<_SignInView> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(vm.createAccount ? 'Create account' : 'Sign in'),
+                        : Text(vm.createAccount
+                            ? loc.t('Create account')
+                            : loc.t('Sign in')),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -132,7 +141,7 @@ class _SignInViewState extends State<_SignInView> {
                     const Expanded(child: Divider()),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('or',
+                      child: Text(loc.t('or'),
                           style: t.bodyMedium
                               ?.copyWith(color: s.onSurfaceVariant)),
                     ),
@@ -145,19 +154,23 @@ class _SignInViewState extends State<_SignInView> {
                   child: OutlinedButton(
                     onPressed:
                         vm.loading ? null : vm.continueWithGoogle,
-                    child: const Text('Continue with Google'),
+                    child: Text(loc.t('Continue with Google')),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(vm.createAccount ? 'Already registered?' : 'New here?',
+                    Text(
+                        vm.createAccount
+                            ? loc.t('Already registered?')
+                            : loc.t('New here?'),
                         style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
                     TextButton(
                       onPressed: vm.toggleMode,
-                      child:
-                          Text(vm.createAccount ? 'Sign in' : 'Create account'),
+                      child: Text(vm.createAccount
+                          ? loc.t('Sign in')
+                          : loc.t('Create account')),
                     ),
                   ],
                 ),

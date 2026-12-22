@@ -74,8 +74,16 @@ String formatSigned(int minor) {
 
 /// Parses user input such as "86,90", "86.90", "1.250,50" or "86" into minor
 /// units. Returns null when the text is not a valid amount.
-int? parseAmount(String input) {
-  var s = input.trim().replaceAll('₺', '').replaceAll(' ', '');
+///
+/// In Turkish a lone comma is the decimal mark and "1.250" is one thousand two
+/// hundred fifty. With [commaIsDecimal] false (English) a dot is always the
+/// decimal mark and a comma followed by exactly three digits is a thousands
+/// mark.
+int? parseAmount(String input, {bool commaIsDecimal = true}) {
+  var s = input
+      .trim()
+      .replaceAll(RegExp(r'[₺$€£]'), '')
+      .replaceAll(' ', '');
   if (s.isEmpty) return null;
   final hasComma = s.contains(',');
   final hasDot = s.contains('.');
@@ -87,8 +95,13 @@ int? parseAmount(String input) {
       s = s.replaceAll(',', '');
     }
   } else if (hasComma) {
-    s = s.replaceAll(',', '.');
-  } else if (hasDot) {
+    // "1,250" is a thousands mark in English; "12,5" and "12,50" are decimals.
+    final after = s.length - s.lastIndexOf(',') - 1;
+    final thousands = !commaIsDecimal &&
+        after == 3 &&
+        s.indexOf(',') == s.lastIndexOf(',');
+    s = s.replaceAll(',', thousands ? '' : '.');
+  } else if (hasDot && commaIsDecimal) {
     // "1.250" (3 digits after the dot) is a thousands separator in Turkish.
     final after = s.length - s.lastIndexOf('.') - 1;
     if (after == 3 && s.indexOf('.') == s.lastIndexOf('.')) {
@@ -100,4 +113,34 @@ int? parseAmount(String input) {
   final whole = int.parse(match.group(1)!);
   final frac = (match.group(2) ?? '').padRight(2, '0');
   return whole * 100 + (frac.isEmpty ? 0 : int.parse(frac));
+}
+
+/// Scales [shares] so that they add up to [newTotal], keeping the proportions.
+///
+/// Used when the amount was typed in another currency and is converted to
+/// lira: each share is rounded down and the leftover kuruş go to the shares
+/// that lost the most to rounding, so the result always sums to [newTotal].
+Map<String, int> scaleShares(Map<String, int> shares, int newTotal) {
+  final oldTotal = shares.values.fold<int>(0, (a, b) => a + b);
+  if (oldTotal == newTotal) return Map.of(shares);
+  if (oldTotal == 0 || shares.isEmpty) {
+    return {for (final id in shares.keys) id: 0};
+  }
+  final ids = shares.keys.toList();
+  final result = <String, int>{};
+  final remainders = <String, int>{};
+  for (final id in ids) {
+    final scaled = shares[id]! * newTotal;
+    result[id] = scaled ~/ oldTotal;
+    remainders[id] = scaled % oldTotal;
+  }
+  var left = newTotal - result.values.fold<int>(0, (a, b) => a + b);
+  final order = [...ids]
+    ..sort((a, b) => remainders[b]!.compareTo(remainders[a]!));
+  for (final id in order) {
+    if (left == 0) break;
+    result[id] = result[id]! + 1;
+    left--;
+  }
+  return result;
 }

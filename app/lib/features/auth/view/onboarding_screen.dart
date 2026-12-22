@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/loc.dart';
 import '../../../ui/widgets.dart';
 
 /// S1a: three short intro slides, shown before sign-in.
@@ -72,7 +73,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => context.go('/signin'),
-                  child: const Text('Skip'),
+                  child: Text(context.tr('Skip')),
                 ),
               ),
               Expanded(
@@ -105,13 +106,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         const SizedBox(height: 28),
                         Text(
-                          slide.title,
+                          context.tr(slide.title),
                           style: t.headlineMedium,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          slide.body,
+                          context.tr(slide.body),
                           style: t.bodyLarge?.copyWith(color: s.onSurfaceVariant),
                           textAlign: TextAlign.center,
                         ),
@@ -142,7 +143,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 48,
                 child: FilledButton(
                   onPressed: _next,
-                  child: Text(last ? 'Get started' : 'Next'),
+                  child: Text(last ? context.tr('Get started') : context.tr('Next')),
                 ),
               ),
             ],

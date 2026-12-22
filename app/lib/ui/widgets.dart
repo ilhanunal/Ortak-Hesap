@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/money.dart';
 import '../data/models/models.dart';
+import '../l10n/loc.dart';
 
 /// Colour of a balance. The direction is also shown by an arrow icon, a sign
 /// and a text label, never by colour alone (accessibility, design PDF).
@@ -80,12 +80,13 @@ class BalanceText extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final color = balanceColor(scheme, minor);
     final base = style ?? Theme.of(context).textTheme.titleMedium!;
+    final loc = context.loc;
     final label = semanticLabel ??
         (minor > 0
-            ? 'Owed ${formatTry(minor)}'
+            ? loc.t('Owed {amount}', {'amount': loc.money(minor)})
             : minor < 0
-                ? 'Owe ${formatTry(-minor)}'
-                : 'Settled');
+                ? loc.t('Owe {amount}', {'amount': loc.money(-minor)})
+                : loc.t('Settled'));
     return Semantics(
       label: label,
       excludeSemantics: true,
@@ -95,7 +96,7 @@ class BalanceText extends StatelessWidget {
           Icon(balanceIcon(minor), size: (base.fontSize ?? 16), color: color),
           const SizedBox(width: 4),
           Text(
-            signed ? formatSigned(minor) : formatTry(minor.abs()),
+            signed ? loc.moneySigned(minor) : loc.money(minor.abs()),
             style: base.copyWith(color: color),
           ),
         ],

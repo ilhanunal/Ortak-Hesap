@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../data/models/models.dart';
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 import '../../../ui/widgets.dart';
 import '../viewmodel/create_group_view_model.dart';
 
@@ -26,15 +27,16 @@ class _CreateGroupView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CreateGroupViewModel>();
+    final loc = context.loc;
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
-    const labels = {
-      GroupType.home: 'Home',
-      GroupType.trip: 'Trip',
-      GroupType.other: 'Other',
+    final labels = {
+      GroupType.home: loc.t('Home'),
+      GroupType.trip: loc.t('Trip'),
+      GroupType.other: loc.t('Other'),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Create group')),
+      appBar: AppBar(title: Text(loc.t('Create group'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -42,12 +44,12 @@ class _CreateGroupView extends StatelessWidget {
             onChanged: vm.setName,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Group name',
-              errorText: vm.nameError,
+              labelText: loc.t('Group name'),
+              errorText: vm.nameError?.of(loc),
             ),
           ),
           const SizedBox(height: 16),
-          Text('Type',
+          Text(loc.t('Type'),
               style: t.labelLarge?.copyWith(color: s.onSurfaceVariant)),
           const SizedBox(height: 8),
           Wrap(
@@ -62,15 +64,19 @@ class _CreateGroupView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Text('Members',
+          Text(loc.t('Members'),
               style: t.labelLarge?.copyWith(color: s.onSurfaceVariant)),
           const SizedBox(height: 8),
           Row(
             children: [
               Avatar(vm.me.name, filled: true),
               const SizedBox(width: 12),
-              Expanded(child: Text('${vm.me.name} (you)', style: t.bodyLarge)),
-              Chip(label: const Text('Admin'), visualDensity: VisualDensity.compact),
+              Expanded(
+                  child: Text('${vm.me.name} ${loc.t('(you)')}',
+                      style: t.bodyLarge)),
+              Chip(
+                  label: Text(loc.t('Admin')),
+                  visualDensity: VisualDensity.compact),
             ],
           ),
           const SizedBox(height: 16),
@@ -80,7 +86,7 @@ class _CreateGroupView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Invite friends', style: t.titleMedium),
+                  Text(loc.t('Invite friends'), style: t.titleMedium),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -90,7 +96,8 @@ class _CreateGroupView extends StatelessWidget {
                         child: QrImageView(
                           data: vm.inviteLink,
                           size: 104,
-                          semanticsLabel: 'QR code for invite ${vm.inviteCode}',
+                          semanticsLabel:
+                              loc.t('QR code for invite {code}', {'code': vm.inviteCode}),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -99,11 +106,11 @@ class _CreateGroupView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                                'Share this link or code to add flatmates.',
+                                loc.t('Share this link or code to add flatmates.'),
                                 style: t.bodyMedium
                                     ?.copyWith(color: s.onSurfaceVariant)),
                             const SizedBox(height: 8),
-                            Text('Code: ${vm.inviteCode}',
+                            Text(loc.t('Code: {code}', {'code': vm.inviteCode}),
                                 style: t.titleMedium),
                             Text(vm.inviteLink, style: t.bodySmall),
                           ],
@@ -119,11 +126,11 @@ class _CreateGroupView extends StatelessWidget {
                         final messenger = ScaffoldMessenger.of(context);
                         await Clipboard.setData(
                             ClipboardData(text: vm.inviteLink));
-                        messenger.showSnackBar(const SnackBar(
-                            content: Text('Invite link copied')));
+                        messenger.showSnackBar(SnackBar(
+                            content: Text(loc.t('Invite link copied'))));
                       },
                       icon: const Icon(Icons.link),
-                      label: const Text('Copy invite link'),
+                      label: Text(loc.t('Copy invite link')),
                     ),
                   ),
                 ],
@@ -142,7 +149,7 @@ class _CreateGroupView extends StatelessWidget {
                         context.pushReplacement('/group/${g.id}');
                       }
                     },
-              child: const Text('Create group'),
+              child: Text(loc.t('Create group')),
             ),
           ),
         ],

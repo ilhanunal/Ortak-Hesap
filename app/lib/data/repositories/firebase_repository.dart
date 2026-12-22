@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../core/debt_solver.dart';
+import '../../l10n/loc.dart';
 import '../models/models.dart';
 import 'app_repository.dart';
 import 'local_repository.dart';
@@ -41,7 +43,7 @@ class FirebaseRepository extends AppRepository {
 
   String? _uid;
   bool _loading = false;
-  String? _syncError;
+  Msg? _syncError;
   Timer? _retry;
   final Map<String, Group> _groups = {};
   final Map<String, int> _createdAt = {};
@@ -60,7 +62,7 @@ class FirebaseRepository extends AppRepository {
   bool get isLoading => _loading;
 
   @override
-  String? get syncError => _syncError;
+  Msg? get syncError => _syncError;
 
   @override
   bool get isSignedIn => _uid != null;
@@ -109,6 +111,8 @@ class FirebaseRepository extends AppRepository {
       }
     }
     _childSubs.clear();
+    _groupsReady = false;
+    _ready.clear();
     _groups.clear();
     _createdAt.clear();
     _demoGroups.clear();
@@ -134,7 +138,7 @@ class FirebaseRepository extends AppRepository {
             email: email, password: password);
       }
     } on FirebaseAuthException catch (e) {
-      throw AuthException(_message(e));
+      throw _authError(e);
     }
     _onAuthChanged(_auth.currentUser);
   }
@@ -170,29 +174,34 @@ class FirebaseRepository extends AppRepository {
       }
     } on GoogleSignInException catch (e) {
       debugPrint('Google sign-in: ${e.code} ${e.description}');
-      throw AuthException(e.code == GoogleSignInExceptionCode.canceled
-          ? 'Google sign-in was cancelled.'
-          : 'Google sign-in failed (${e.code.name}).');
+      throw e.code == GoogleSignInExceptionCode.canceled
+          ? const AuthException('Google sign-in was cancelled.')
+          : AuthException(
+              'Google sign-in failed ({code}).', {'code': e.code.name});
     } on FirebaseAuthException catch (e) {
-      throw AuthException(_message(e));
+      throw _authError(e);
     }
     _onAuthChanged(_auth.currentUser);
   }
 
-  static String _message(FirebaseAuthException e) => switch (e.code) {
+  static AuthException _authError(FirebaseAuthException e) => switch (e.code) {
         'invalid-credential' ||
         'user-not-found' ||
         'wrong-password' =>
-          'Wrong e-mail or password. New here? Create an account.',
-        'email-already-in-use' =>
-          'This e-mail already has an account. Sign in instead.',
-        'invalid-email' => 'That e-mail address is not valid.',
-        'weak-password' => 'Use a password with at least 6 characters.',
-        'network-request-failed' => 'No internet connection.',
+          const AuthException(
+              'Wrong e-mail or password. New here? Create an account.'),
+        'email-already-in-use' => const AuthException(
+            'This e-mail already has an account. Sign in instead.'),
+        'invalid-email' =>
+          const AuthException('That e-mail address is not valid.'),
+        'weak-password' =>
+          const AuthException('Use a password with at least 6 characters.'),
+        'network-request-failed' =>
+          const AuthException('No internet connection.'),
         'web-context-canceled' ||
         'popup-closed-by-user' =>
-          'Google sign-in was cancelled.',
-        _ => 'Sign-in failed (${e.code}).',
+          const AuthException('Google sign-in was cancelled.'),
+        _ => AuthException('Sign-in failed ({code}).', {'code': e.code}),
       };
 
   @override
@@ -209,6 +218,7 @@ class FirebaseRepository extends AppRepository {
 
   void _listenGroups(String uid) {
     _loading = _groups.isEmpty;
+    _groupsReady = false;
     _groupsSub?.cancel();
     _groupsSub = _groupsRef
         .where('memberIds', arrayContains: uid)
@@ -218,7 +228,11 @@ class FirebaseRepository extends AppRepository {
       final seen = <String>{};
       for (final doc in snapshot.docs) {
         seen.add(doc.id);
+        final before = _groups[doc.id];
         _cacheGroup(doc.id, doc.data());
+        if (_groupsReady && before != null && !doc.metadata.hasPendingWrites) {
+          _announceMemberChanges(before, _groups[doc.id]!);
+        }
         // The rules look the group up on the server, so only listen to its
         // expenses once the server knows about it.
         if (!doc.metadata.hasPendingWrites) _listenChildren(doc.id);
@@ -226,6 +240,9 @@ class FirebaseRepository extends AppRepository {
       for (final id in _groups.keys.toList()) {
         if (!seen.contains(id)) _forget(id);
       }
+      // Changes are announced only after the first answer of the server:
+      // what was already there at start is not news.
+      if (!snapshot.metadata.isFromCache) _groupsReady = true;
       _loading = false;
       _syncError = null;
       notifyListeners();
@@ -236,12 +253,10 @@ class FirebaseRepository extends AppRepository {
   /// and start it again, instead of silently showing old data.
   void _listenerFailed(String what, Object error, [String? gid]) {
     debugPrint('$what listener: $error');
-    _syncError = 'Sync problem ($what): ${_shortError(error)}. Retrying...';
+    _syncError = Msg('Sync problem: {error}. Retrying...', {'error': _shortError(error)});
     _loading = false;
     if (gid != null) {
-      for (final s in _childSubs.remove(gid) ?? const []) {
-        s.cancel();
-      }
+      _stopChildren(gid);
     } else {
       _groupsSub?.cancel();
       _groupsSub = null;
@@ -274,21 +289,126 @@ class FirebaseRepository extends AppRepository {
         _expenses[gid] = [
           for (final d in s.docs) Expense.fromMap({...d.data(), 'id': d.id}),
         ];
+        _announce(gid, 'expenses', s, _announceExpense);
         notifyListeners();
       }, onError: (Object e) => _listenerFailed('expenses', e, gid)),
       group.collection('settlements').snapshots().listen((s) {
         _settlements[gid] = [
           for (final d in s.docs) Settlement.fromMap({...d.data(), 'id': d.id}),
         ];
+        _announce(gid, 'settlements', s, _announceSettlement);
         notifyListeners();
       }, onError: (Object e) => _listenerFailed('payments', e, gid)),
     ];
   }
 
-  void _forget(String gid) {
+  // -------------------------------------------------------------- events
+
+  final StreamController<AppEvent> _events = StreamController.broadcast();
+
+  /// Groups / collections whose first answer from the server has arrived.
+  bool _groupsReady = false;
+  final Set<String> _ready = {};
+
+  @override
+  Stream<AppEvent> get events => _events.stream;
+
+  void _emit(AppEvent event) {
+    if (!_events.isClosed) _events.add(event);
+  }
+
+  String _firstName(String? id) {
+    if (id == null) return '';
+    return (_names[id] ?? 'Member').split(' ').first;
+  }
+
+  void _announceMemberChanges(Group before, Group now) {
+    final me = _uid;
+    for (final id in now.memberIds) {
+      if (id != me && !before.memberIds.contains(id)) {
+        _emit(AppEvent(
+            kind: AppEventKind.memberJoined,
+            groupId: now.id,
+            groupName: now.name,
+            actorName: _firstName(id)));
+      }
+    }
+    for (final id in before.memberIds) {
+      if (id != me && !now.memberIds.contains(id)) {
+        _emit(AppEvent(
+            kind: AppEventKind.memberLeft,
+            groupId: now.id,
+            groupName: now.name,
+            actorName: _firstName(id)));
+      }
+    }
+  }
+
+  /// Calls [announce] for every document another member added after the first
+  /// answer of the server. The user's own writes (still pending) are skipped.
+  void _announce(
+    String gid,
+    String collection,
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+    void Function(String gid, Map<String, dynamic> data) announce,
+  ) {
+    final key = '$gid/$collection';
+    final ready = _ready.contains(key);
+    if (!snapshot.metadata.isFromCache) _ready.add(key);
+    if (!ready) return;
+    for (final change in snapshot.docChanges) {
+      if (change.type != DocumentChangeType.added) continue;
+      if (change.doc.metadata.hasPendingWrites) continue;
+      final data = change.doc.data();
+      if (data != null) announce(gid, data);
+    }
+  }
+
+  void _announceExpense(String gid, Map<String, dynamic> data) {
+    final by = (data['createdBy'] ?? data['paidBy']) as String?;
+    final group = _groups[gid];
+    if (by == null || by == _uid || group == null) return;
+    _emit(AppEvent(
+      kind: AppEventKind.expenseAdded,
+      groupId: gid,
+      groupName: group.name,
+      actorName: _firstName(by),
+      title: data['title'] as String?,
+      amountMinor: data['amountMinor'] as int?,
+    ));
+  }
+
+  void _announceSettlement(String gid, Map<String, dynamic> data) {
+    final from = data['from'] as String?;
+    final to = data['to'] as String?;
+    final by = (data['createdBy'] ?? from) as String?;
+    final group = _groups[gid];
+    if (by == null || by == _uid || group == null) return;
+    final kind = to == _uid
+        ? AppEventKind.paymentReceived
+        : from == _uid
+            ? AppEventKind.paymentRecorded
+            : null;
+    if (kind == null) return;
+    _emit(AppEvent(
+      kind: kind,
+      groupId: gid,
+      groupName: group.name,
+      actorName: _firstName(by),
+      otherName: _firstName(kind == AppEventKind.paymentRecorded ? to : from),
+      amountMinor: data['amountMinor'] as int?,
+    ));
+  }
+
+  void _stopChildren(String gid) {
     for (final s in _childSubs.remove(gid) ?? const []) {
       s.cancel();
     }
+    _ready.removeWhere((key) => key.startsWith('$gid/'));
+  }
+
+  void _forget(String gid) {
+    _stopChildren(gid);
     _groups.remove(gid);
     _createdAt.remove(gid);
     _demoGroups.remove(gid);
@@ -329,7 +449,7 @@ class FirebaseRepository extends AppRepository {
   void _send(Future<void> write) {
     unawaited(write.then((_) {}, onError: (Object e) {
       debugPrint('write failed: $e');
-      _syncError = 'Could not save: ${_shortError(e)}';
+      _syncError = Msg('Could not save: {error}', {'error': _shortError(e)});
       notifyListeners();
     }));
   }
@@ -427,6 +547,52 @@ class FirebaseRepository extends AppRepository {
         );
   }
 
+  /// Unlike other writes this one needs the server: the balance is checked
+  /// there, because the cached copy may miss somebody's latest expense.
+  @override
+  Future<void> leaveGroup(String groupId) async {
+    final uid = _uid;
+    final group = _groups[groupId];
+    if (uid == null || group == null) return;
+    final ref = _groupsRef.doc(groupId);
+    const server = GetOptions(source: Source.server);
+    const limit = Duration(seconds: 8);
+    try {
+      final expenses =
+          await ref.collection('expenses').get(server).timeout(limit);
+      final settlements =
+          await ref.collection('settlements').get(server).timeout(limit);
+      final balances = computeBalances(
+        memberIds: group.memberIds,
+        expenses: [
+          for (final d in expenses.docs)
+            Expense.fromMap({...d.data(), 'id': d.id}),
+        ],
+        settlements: [
+          for (final d in settlements.docs)
+            Settlement.fromMap({...d.data(), 'id': d.id}),
+        ],
+      );
+      if ((balances[uid] ?? 0) != 0) {
+        throw const GroupException(unsettledBalanceMessage);
+      }
+      // Stop listening first: after leaving, the rules refuse these reads.
+      _stopChildren(groupId);
+      await ref.update({
+        'memberIds': FieldValue.arrayRemove([uid]),
+      }).timeout(limit);
+    } on GroupException {
+      rethrow;
+    } catch (e) {
+      debugPrint('leaving the group: $e');
+      if (_groups.containsKey(groupId)) _listenChildren(groupId);
+      throw GroupException(
+          'Could not leave the group ({error}).', {'error': _shortError(e)});
+    }
+    _forget(groupId);
+    notifyListeners();
+  }
+
   @override
   Future<void> addExpense(Expense expense) async {
     (_expenses[expense.groupId] ??= []).add(expense);
@@ -435,7 +601,7 @@ class FirebaseRepository extends AppRepository {
         .doc(expense.groupId)
         .collection('expenses')
         .doc(expense.id)
-        .set(expense.toMap()..remove('id')));
+        .set({...expense.toMap()..remove('id'), 'createdBy': _uid}));
   }
 
   @override
@@ -446,7 +612,7 @@ class FirebaseRepository extends AppRepository {
         .doc(settlement.groupId)
         .collection('settlements')
         .doc(settlement.id)
-        .set(settlement.toMap()..remove('id')));
+        .set({...settlement.toMap()..remove('id'), 'createdBy': _uid}));
   }
 
   // ----------------------------------------------------------- demo data
@@ -540,6 +706,7 @@ class FirebaseRepository extends AppRepository {
   void dispose() {
     _authSub?.cancel();
     _clear();
+    _events.close();
     super.dispose();
   }
 }

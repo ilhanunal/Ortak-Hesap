@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/models/models.dart';
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 
 /// S3: form state for creating a group.
 class CreateGroupViewModel extends ChangeNotifier {
@@ -22,8 +23,9 @@ class CreateGroupViewModel extends ChangeNotifier {
   String get inviteLink => 'https://ortakhesap.app/join/$inviteCode';
   Member get me => _repo.currentUser;
 
-  String? get nameError =>
-      submitted && name.trim().isEmpty ? 'Give your group a name' : null;
+  Msg? get nameError => submitted && name.trim().isEmpty
+      ? const Msg('Give your group a name')
+      : null;
 
   void setName(String v) {
     name = v;

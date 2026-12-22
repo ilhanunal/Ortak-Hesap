@@ -1,20 +1,41 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/debt_solver.dart';
+import '../../l10n/loc.dart';
 import '../models/models.dart';
 
-/// Thrown when sign-in or sign-up fails; [message] is shown to the user.
+/// Thrown when sign-in or sign-up fails. [message] (English, with optional
+/// `{name}` placeholders filled from [args]) is translated when shown.
 class AuthException implements Exception {
-  const AuthException(this.message);
+  const AuthException(this.message, [this.args]);
   final String message;
+  final Map<String, Object>? args;
+
+  Msg get msg => Msg(message, args);
 
   @override
   String toString() => message;
 }
 
+/// Thrown when a group action is not possible; translated like
+/// [AuthException].
+class GroupException implements Exception {
+  const GroupException(this.message, [this.args]);
+  final String message;
+  final Map<String, Object>? args;
+
+  Msg get msg => Msg(message, args);
+
+  @override
+  String toString() => message;
+}
+
+const unsettledBalanceMessage = 'Settle your balance before leaving the group.';
+
 enum ActivityKind { expense, settlement }
 
-/// One line of the activity feed (screen S8).
+/// One line of the activity feed (screen S8). It holds data only; [text] makes
+/// the sentence in the language of the moment.
 class ActivityItem {
   const ActivityItem({
     required this.id,
@@ -22,8 +43,12 @@ class ActivityItem {
     required this.groupId,
     required this.groupName,
     required this.actorId,
-    required this.text,
+    required this.actorName,
+    required this.actorIsMe,
     required this.date,
+    this.title,
+    this.otherName,
+    this.otherIsMe = false,
     this.amountMinor,
     this.incoming = false,
   });
@@ -33,12 +58,67 @@ class ActivityItem {
   final String groupId;
   final String groupName;
   final String actorId;
-  final String text;
+
+  /// First name of the person who did it.
+  final String actorName;
+  final bool actorIsMe;
   final DateTime date;
+
+  /// Description of the expense (expenses only).
+  final String? title;
+
+  /// Who received the money (settlements only).
+  final String? otherName;
+  final bool otherIsMe;
   final int? amountMinor;
 
   /// True when money came to the current user (shown in the primary colour).
   final bool incoming;
+
+  String text(Loc l) {
+    final who = actorIsMe ? l.t('You') : actorName;
+    if (kind == ActivityKind.expense) {
+      return l.t('{who} added “{title}”', {'who': who, 'title': title ?? ''});
+    }
+    if (otherIsMe) return l.t('{who} paid you back', {'who': who});
+    return l.t('{who} paid {other} back',
+        {'who': who, 'other': otherName ?? ''});
+  }
+}
+
+/// Something another member did that the current user may want to hear about.
+enum AppEventKind {
+  memberJoined,
+  memberLeft,
+  expenseAdded,
+
+  /// Someone paid the current user back.
+  paymentReceived,
+
+  /// Someone recorded a payment made by the current user.
+  paymentRecorded,
+}
+
+class AppEvent {
+  const AppEvent({
+    required this.kind,
+    required this.groupId,
+    required this.groupName,
+    required this.actorName,
+    this.title,
+    this.otherName,
+    this.amountMinor,
+  });
+
+  final AppEventKind kind;
+  final String groupId;
+  final String groupName;
+
+  /// First name of the person who did it.
+  final String actorName;
+  final String? title;
+  final String? otherName;
+  final int? amountMinor;
 }
 
 /// What the Join screen shows about a group before joining it.
@@ -75,7 +155,12 @@ abstract class AppRepository extends ChangeNotifier {
   bool get isLoading => false;
 
   /// Set while the cloud data cannot be read or saved.
-  String? get syncError => null;
+  Msg? get syncError => null;
+
+  /// What other members do while the app is open (new expense, a member
+  /// joined, ...). Used for notifications; never contains the user's own
+  /// actions or old data loaded at start.
+  Stream<AppEvent> get events => const Stream.empty();
 
   Future<void> signIn({
     required String email,
@@ -105,6 +190,10 @@ abstract class AppRepository extends ChangeNotifier {
     required String inviteCode,
   });
   Future<Group?> joinGroup(String code);
+
+  /// Removes the current user from a group. Only possible with a zero balance,
+  /// so that nobody's debt disappears; otherwise throws [GroupException].
+  Future<void> leaveGroup(String groupId);
   Future<void> addExpense(Expense expense);
   Future<void> addSettlement(Settlement settlement);
 
@@ -126,8 +215,7 @@ abstract class AppRepository extends ChangeNotifier {
   /// Feed of all groups, newest first.
   List<ActivityItem> get activity {
     final me = currentUser.id;
-    String name(String id) =>
-        id == me ? 'You' : memberById(id).name.split(' ').first;
+    String first(String id) => memberById(id).name.split(' ').first;
     final items = <ActivityItem>[];
     for (final g in groups) {
       for (final e in expensesOf(g.id)) {
@@ -137,7 +225,9 @@ abstract class AppRepository extends ChangeNotifier {
           groupId: g.id,
           groupName: g.name,
           actorId: e.paidBy,
-          text: '${name(e.paidBy)} added “${e.title}”',
+          actorName: first(e.paidBy),
+          actorIsMe: e.paidBy == me,
+          title: e.title,
           date: e.date,
           amountMinor: e.amountMinor,
         ));
@@ -150,7 +240,10 @@ abstract class AppRepository extends ChangeNotifier {
           groupId: g.id,
           groupName: g.name,
           actorId: s.from,
-          text: '${name(s.from)} paid ${toMe ? 'you' : name(s.to)} back',
+          actorName: first(s.from),
+          actorIsMe: s.from == me,
+          otherName: first(s.to),
+          otherIsMe: toMe,
           date: s.date,
           amountMinor: s.amountMinor,
           incoming: toMe,

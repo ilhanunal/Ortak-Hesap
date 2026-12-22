@@ -2,8 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/money.dart';
 import '../../../data/repositories/app_repository.dart';
+import '../../../l10n/loc.dart';
 import '../../../ui/widgets.dart';
 import '../viewmodel/groups_view_model.dart';
 
@@ -24,19 +24,20 @@ class _GroupsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<GroupsViewModel>();
+    final loc = context.loc;
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Groups'),
+        title: Text(loc.t('My Groups')),
         titleTextStyle: t.headlineSmall?.copyWith(color: s.onSurface),
         actions: [
           TextButton(
             onPressed: () => context.push('/group/join'),
-            child: const Text('Join'),
+            child: Text(loc.t('Join')),
           ),
           IconButton(
-            tooltip: 'Profile',
+            tooltip: loc.t('Profile'),
             onPressed: () => context.go('/profile'),
             icon: Avatar(vm.me.name, size: 36),
           ),
@@ -54,7 +55,7 @@ class _GroupsView extends StatelessWidget {
                       Icon(Icons.sync_problem, color: s.error),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(vm.syncError!,
+                        child: Text(vm.syncError!.of(loc),
                             style: t.bodyMedium?.copyWith(color: s.error)),
                       ),
                     ],
@@ -65,22 +66,22 @@ class _GroupsView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Overall balance',
+                      Text(loc.t('Overall balance'),
                           style: t.labelLarge
                               ?.copyWith(color: s.onPrimaryContainer)),
                       const SizedBox(height: 4),
                       BalanceText(vm.overallMinor,
                           style: t.displaySmall,
-                          semanticLabel: vm.overallLabel),
+                          semanticLabel: vm.overallLabel(loc)),
                       const SizedBox(height: 4),
-                      Text(vm.overallLabel,
+                      Text(vm.overallLabel(loc),
                           style: t.bodyMedium
                               ?.copyWith(color: s.onSurfaceVariant)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
-                const SectionTitle('Your groups'),
+                SectionTitle(loc.t('Your groups')),
                 const SizedBox(height: 8),
                 for (final tile in vm.tiles) ...[
                   _GroupCard(tile: tile),
@@ -90,16 +91,16 @@ class _GroupsView extends StatelessWidget {
             )
           : StateView(
               icon: Icons.group,
-              title: 'No groups yet',
-              message:
-                  'Create a group for your flat or trip, or join one with a code.',
+              title: loc.t('No groups yet'),
+              message: loc.t(
+                  'Create a group for your flat or trip, or join one with a code.'),
               actions: [
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: FilledButton(
                     onPressed: () => context.push('/group/new'),
-                    child: const Text('Create a group'),
+                    child: Text(loc.t('Create a group')),
                   ),
                 ),
                 SizedBox(
@@ -107,13 +108,13 @@ class _GroupsView extends StatelessWidget {
                   height: 48,
                   child: OutlinedButton(
                     onPressed: () => context.push('/group/join'),
-                    child: const Text('Join with a code'),
+                    child: Text(loc.t('Join with a code')),
                   ),
                 ),
                 if (vm.isCloud)
                   TextButton(
                     onPressed: vm.loadDemoData,
-                    child: const Text('Load demo data'),
+                    child: Text(loc.t('Load demo data')),
                   ),
               ],
             ),
@@ -121,7 +122,7 @@ class _GroupsView extends StatelessWidget {
           ? FloatingActionButton.extended(
               onPressed: () => context.push('/group/new'),
               icon: const Icon(Icons.add),
-              label: const Text('New group'),
+              label: Text(loc.t('New group')),
             )
           : null,
     );
@@ -136,8 +137,11 @@ class _GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
+    final loc = context.loc;
     final b = tile.balanceMinor;
-    final label = b > 0 ? "you're owed" : (b < 0 ? 'you owe' : 'settled up');
+    final label = b > 0
+        ? loc.t("you're owed")
+        : (b < 0 ? loc.t('you owe') : loc.t('settled up'));
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -161,7 +165,7 @@ class _GroupCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(tile.group.name, style: t.titleMedium),
-                    Text('${tile.memberCount} members',
+                    Text(loc.t('{n} members', {'n': tile.memberCount}),
                         style: t.bodyMedium
                             ?.copyWith(color: s.onSurfaceVariant)),
                   ],
@@ -174,8 +178,8 @@ class _GroupCard extends StatelessWidget {
                     b,
                     style: t.titleMedium,
                     semanticLabel: b == 0
-                        ? '${tile.group.name}: settled up'
-                        : '${tile.group.name}: $label ${formatTry(b.abs())}',
+                        ? '${tile.group.name}: $label'
+                        : '${tile.group.name}: $label ${loc.money(b.abs())}',
                   ),
                   Text(label,
                       style: t.labelSmall?.copyWith(color: s.onSurfaceVariant)),
